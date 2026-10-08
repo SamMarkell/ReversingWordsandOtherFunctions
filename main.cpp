@@ -9,6 +9,16 @@
 
 using namespace std;
 
+//For the fixing typos function to work properly make a "dictionary.txt" file in the cmake-build-debug folder
+//and add words in the following format:
+//word1
+//word2
+//word3
+//word4
+//word5
+//You can add words to this dictionary file whenever you want.
+
+
 // ------------------ Utility Functions ------------------
 
 bool isBlank(const string &s) {
@@ -165,6 +175,82 @@ string reverseWordsAndCharacters(const string &s) {
     return result;
 }
 
+
+
+//---------------------Fix Typos-----------------------------
+int levenshtein(const string &a, const string &b) {
+    int n = a.size();
+    int m = b.size();
+
+    vector<vector<int>> dp(n + 1, vector<int>(m + 1));
+
+    for (int i = 0; i <= n; i++) dp[i][0] = i;
+    for (int j = 0; j <= m; j++) dp[0][j] = j;
+
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= m; j++) {
+            int cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
+
+            dp[i][j] = min({
+                dp[i - 1][j] + 1,     // deletion
+                dp[i][j - 1] + 1,     // insertion
+                dp[i - 1][j - 1] + cost // substitution
+            });
+        }
+    }
+
+    return dp[n][m];
+}
+vector<string> dictionary;
+
+void loadDictionary() {
+    ifstream file("dictionary.txt");
+    string word;
+
+    while (file >> word) {
+        dictionary.push_back(word);
+    }
+}
+//---------------------Fix Word--------------------
+string fixWord(const string &word) {
+    string bestMatch = word;
+    int bestDistance = INT_MAX;
+
+    for (const string &dictWord : dictionary) {
+        int dist = levenshtein(word, dictWord);
+
+        if (dist < bestDistance) {
+            bestDistance = dist;
+            bestMatch = dictWord;
+        }
+    }
+
+    // Only fix if distance is small (1–2 edits)
+    if (bestDistance <= 2) {
+        return bestMatch;
+    }
+
+    return word; // leave unchanged if too different
+}
+//-------------------Fix Sentences--------------------------
+string fixTypos(const string &s) {
+    vector<string> words = splitWords(s);
+    string result;
+    int fixes = 0;
+
+    for (int i = 0; i < words.size(); i++) {
+        string corrected = fixWord(words[i]);
+
+        if (corrected != words[i]) fixes++;
+
+        result += corrected;
+        if (i < words.size() - 1) result += " ";
+    }
+
+    result += "\nTypos fixed: " + to_string(fixes);
+    return result;
+}
+
 //---------------Does All Operations----------------
 
 
@@ -188,6 +274,8 @@ string doAllOperations(const string &s) {
 
     // Reverse words AND characters
     string revBoth = reverseWordsAndCharacters(s);
+    // Fix typos
+    string fixedTypos = fixTypos(s);
 
     // Build final multi‑section output
     result += "=== All Operations ===\n";
@@ -199,15 +287,18 @@ string doAllOperations(const string &s) {
     result += "4. Palindrome Check:\n" + pal + "\n\n";
     result += "5. Reverse Characters:\n" + revChars + "\n\n";
     result += "6. Reverse Words AND Characters:\n" + revBoth + "\n\n";
+    result += "7. Fix Typos:\n" + fixedTypos + "\n\n";
 
     return result;
 }
 
 
 
+
 // ------------------ Main Menu ------------------
 
 int main() {
+    loadDictionary();
     int choice;
 
     do {
@@ -220,9 +311,10 @@ int main() {
         cout << "4. Check palindrome\n";
         cout << "5. Reverse characters\n";
         cout << "6. Reverse words AND characters\n";
-        cout << "7. Do all operations\n";
-        cout << "8. Save last result to external file\n";
-        cout << "9. Exit\n";
+        cout << "7. Fix typos in sentences/words\n";
+        cout << "8. Do all operations\n";
+        cout << "9. Save last result to external file\n";
+        cout << "10. Exit\n";
         cout << "Choose an option: ";
 
         cin >> choice;
@@ -281,11 +373,18 @@ int main() {
             case 7: {
                 string s = getValidSentence();
                 lastInput = s;
+                lastResult = fixTypos(s);
+                cout << lastResult << "\n\n";
+                break;
+            }
+            case 8: {
+                string s = getValidSentence();
+                lastInput = s;
                 lastResult = doAllOperations(s);
                 cout << lastResult << "\n";
                 break;
             }
-            case 8: {
+            case 9: {
                 if (lastResult.empty()) {
                     cout << "No result to save yet.\n\n";
                 } else {
@@ -293,7 +392,7 @@ int main() {
                 }
                 break;
             }
-            case 9:
+            case 10:
                 cout << "Program ended.\n";
                 break;
 
@@ -301,7 +400,7 @@ int main() {
                 cout << "Invalid choice. Please try again.\n\n";
         }
 
-    } while (choice != 9);
+    } while (choice != 10);
 
     return 0;
 }
